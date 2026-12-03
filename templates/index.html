@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Family Assistant — 우리 가족 정착도우미</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+</head>
+<body>
+  <header class="top-header">
+    <div class="container header-inner">
+      <div>
+        <div class="brand-badge">경영통계 기말 프로젝트 · 로컬 공공데이터 기반</div>
+        <h1>My Family Assistant <span class="subtitle">우리 가족 정착도우미</span></h1>
+        <p class="header-desc">청년 신혼부부를 위한 데이터 기반 맞춤형 정주 지역 선택 서비스 (전국 17개 시도 · 기준연도 2024)</p>
+      </div>
+      <div class="header-actions">
+        <span id="dataStatusPill" class="status-pill">데이터 확인 중...</span>
+        <a href="/api/download" class="btn btn-outline" download>전처리 CSV 다운로드</a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tab-nav">
+    <div class="container tab-nav-inner">
+      <button class="tab-btn active" data-tab="tab-migration">1. 청년 인구이동 현황</button>
+      <button class="tab-btn" data-tab="tab-compare">2. 지역별 정주 환경 비교</button>
+      <button class="tab-btn" data-tab="tab-recommend">3. 우리 가족 맞춤형 지역 추천</button>
+      <button class="tab-btn" data-tab="tab-data">4. 데이터 관리</button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <!-- ==================== TAB 1: 청년 인구이동 현황 ==================== -->
+    <section id="tab-migration" class="tab-panel active">
+      <div class="panel-banner info-banner">
+        <strong>데이터 기준 안내:</strong>
+        KOSIS Open API 기준 <b>전체 연령 시도별 인구이동(<code>DT_1B26001_A01</code>)</b>과
+        <b>청년층(만 19~34세) 공식 순이동(<code>DT_1B26002</code>)</b>을 연령대 필터로 전환해 비교할 수 있습니다.
+      </div>
+
+      <div class="card filter-bar">
+        <div class="filter-group">
+          <label for="migYearSelect">분석 연도</label>
+          <select id="migYearSelect"></select>
+        </div>
+        <div class="filter-group">
+          <label for="migAgeGroupSelect">연령대 기준</label>
+          <select id="migAgeGroupSelect">
+            <option value="all" selected>전체 연령 (기본)</option>
+            <option value="youth">청년층 (만 19~34세)</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="migRegionSelect">시계열 조회 지역</label>
+          <select id="migRegionSelect"></select>
+        </div>
+        <div class="filter-group">
+          <label for="migGenderSelect">성별 (청년층 선택 시)</label>
+          <select id="migGenderSelect">
+            <option value="all" selected>전체</option>
+            <option value="male">남자</option>
+            <option value="female">여자</option>
+          </select>
+        </div>
+        <div class="filter-meta" id="migScopeMeta">출처: 통계청 KOSIS Open API · 행안부 주민등록인구현황</div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">전국 청년(19~34세) 인구 (<span class="yr-label">2025</span>)</div>
+          <div class="kpi-value" id="kpiNatYouthPop">-</div>
+          <div class="kpi-sub" id="kpiNatYouthSub">주민등록 기준</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">전국 영유아(0~5세) 인구 (<span class="yr-label">2025</span>)</div>
+          <div class="kpi-value" id="kpiNatInfantPop">-</div>
+          <div class="kpi-sub">주민등록 기준 (단위: 명)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">전국 주민등록인구 (<span class="yr-label">2025</span>)</div>
+          <div class="kpi-value" id="kpiNatTotalPop">-</div>
+          <div class="kpi-sub">전체 연령 합계 (단위: 명)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">전국 신혼부부 수 (<span id="kpiNatNewlywedYr">2024</span>)</div>
+          <div class="kpi-value" id="kpiNatNewlywed">-</div>
+          <div class="kpi-sub" id="kpiNatNewlywedSub">혼인 7년 이내 (단위: 쌍)</div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="age-label">전체 연령</span> 총 전입자 수 (<span class="yr-label">2025</span>)</div>
+          <div class="kpi-value" id="kpiInflow">-</div>
+          <div class="kpi-sub">17개 시도 합산 (단위: 명)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="age-label">전체 연령</span> 순유입 1위 (<span class="yr-label">2025</span>)</div>
+          <div class="kpi-value positive" id="kpiTopInflow">-</div>
+          <div class="kpi-sub" id="kpiTopInflowSub">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span class="age-label">전체 연령</span> 순유출 1위 (<span class="yr-label">2025</span>)</div>
+          <div class="kpi-value negative" id="kpiTopOutflow">-</div>
+          <div class="kpi-sub" id="kpiTopOutflowSub">-</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">17개 시도 평균 청년(19~34세) 비중</div>
+          <div class="kpi-value" id="kpiYouthShare">-</div>
+          <div class="kpi-sub" id="kpiYouthShareSub">-</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>대한민국 17개 시도 순이동 현황 지도</h3>
+            <span class="card-meta" id="mapGeoNotice">시도 중심 좌표 마커 (클릭 시 상세 통계)</span>
+          </div>
+          <div id="migrationMap" class="map-box"></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>연도별 청년(19~34세) · 영유아(0~5세) 인구 추이 (<span id="tsRegionLabel">전국</span>)</h3>
+            <span class="card-meta">저출산·인구감소 흐름 (2017~2025 · 단위: 만 명)</span>
+          </div>
+          <div class="chart-box"><canvas id="migTimeseriesChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>시도별 총유입 · 총유출 비교 (<span class="age-label">전체 연령</span>)</h3>
+            <span class="card-meta">총 전입 vs 총 전출 (명 · 총유입 많은 순)</span>
+          </div>
+          <div class="chart-box"><canvas id="migInOutFlowChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>시도별 순유입 · 순유출 인원 순위 (<span class="age-label">전체 연령</span>)</h3>
+            <span class="card-meta">초록(+): 순유입(인구 증가) · 빨강(-): 순유출(인구 감소)</span>
+          </div>
+          <div class="chart-box"><canvas id="migNetCountChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>시도별 순이동률(%) 순위</h3>
+          <span class="card-meta">순이동 ÷ 기준인구 × 100 (%)</span>
+        </div>
+        <div class="chart-box"><canvas id="migNetRateChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>정주 환경 지표와 순이동률·청년 인구 비중 간 상관관계 분석 (n=17 시도, 2024년)</h3>
+          <span class="card-meta">Pearson r / Spearman ρ · ※ 상관관계는 인과관계를 의미하지 않습니다.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="correlationTable">
+            <thead>
+              <tr>
+                <th>종속 비교 지표</th>
+                <th>설명 지표</th>
+                <th>표본(n)</th>
+                <th>Pearson r</th>
+                <th>p-value</th>
+                <th>Spearman ρ</th>
+                <th>p-value</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 지역별 정주 환경 비교 ==================== -->
+    <section id="tab-compare" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h3>비교 대상 지역 선택 (최소 2개 ~ 최대 5개 시도)</h3>
+          <div class="inline-actions">
+            <input type="text" id="compareSearchInput" class="search-input" placeholder="지역명 검색..." />
+            <button id="runCompareBtn" class="btn btn-primary">선택 지역 비교하기</button>
+          </div>
+        </div>
+        <div id="compareRegionChips" class="chip-grid"></div>
+        <div id="compareErrorBox" class="alert-box hidden"></div>
+        <div class="domain-status-row" id="domainStatusRow"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>분야별 T-점수 레이더 차트 (평균 50점)</h3>
+            <span class="card-meta">17개 시도 Z-score 표준화 기준 (10~95점)</span>
+          </div>
+          <div class="chart-box"><canvas id="compareRadarChart"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3 id="compareBarTitle">지역별 주거비 현실 비교 (연소득 vs 전세가)</h3>
+            <select id="compareMetricView" class="inline-select">
+              <option value="housing_reality" selected>주거비 현실 (소득 vs 전세가)</option>
+              <option value="childcare_edu">육아·교육 접근성 (밀집도·학급)</option>
+              <option value="med_life_safety">의료·생활·안전 핵심지표</option>
+              <option value="t_scores">7개 정주 분야 T-점수 비교</option>
+            </select>
+          </div>
+          <div class="chart-box"><canvas id="compareBarChart"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>선택 지역 정주 환경 상세 지표 비교표 (2024년 공통 기준 + 최신 참고 시세)</h3>
+          <span class="card-meta">공식 점수 비교는 2024년 교집합 기준 · 최신 시세(2026.10)·인구(2025)는 참고용 병기</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="compareTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="compareSummaryCards" class="summary-cards-grid"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>공공데이터포털(data.go.kr) 연계 추천 데이터셋 목록</h3>
+          <select id="catalogDomainFilter" class="inline-select">
+            <option value="전체">전체 분야</option>
+          </select>
+        </div>
+        <p class="muted-note" style="margin-bottom:10px;">
+          공공데이터활용지원센터 목록조회 API로 선별한 본 프로젝트 관련 공식 데이터셋입니다. (실제 수치가 아닌 확장 데이터 카탈로그)
+        </p>
+        <div class="table-wrap">
+          <table class="data-table" id="catalogTable">
+            <thead>
+              <tr>
+                <th>분야</th>
+                <th>데이터셋 제목</th>
+                <th>제공기관</th>
+                <th>유형</th>
+                <th>수정일</th>
+                <th>링크</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <details class="card details-card">
+        <summary class="details-summary">점수 산출 근거 및 T-점수 공식 보기 (7개 분야 세부 지표)</summary>
+        <div class="details-body">
+          <p class="muted-note" style="margin-bottom:10px;">
+            각 지표는 17개 시도 평균(μ)과 표준편차(σ)를 기준으로 <b>T-점수 = clip(50 + 15 × Z, 10, 95)</b> 로 표준화해 극단값 왜곡을 방지합니다.
+          </p>
+          <div class="table-wrap">
+            <table class="data-table" id="scoringBasisTable">
+              <thead>
+                <tr>
+                  <th>분야</th>
+                  <th>세부 지표</th>
+                  <th>평가 방향</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- ==================== TAB 3: 우리 가족 맞춤형 지역 추천 ==================== -->
+    <section id="tab-recommend" class="tab-panel">
+      <div class="recommend-layout">
+        <!-- 좌측 입력 패널 -->
+        <aside class="card input-sidebar">
+          <h3>우리 가족 조건 &amp; 중요도 설정</h3>
+
+          <div class="form-section">
+            <h4>1) 가족 및 경제 정보</h4>
+            <div class="form-row">
+              <label for="recIncome">부부 합산 월 실수령액 (만원)</label>
+              <input type="number" id="recIncome" value="530" min="0" step="10" />
+              <p class="field-help">기본값 530만원: 2024년 통계청 전국 신혼부부 연소득 중앙값(6,322만원) 월 환산 기준</p>
+            </div>
+            <div class="form-row">
+              <label for="recCapital">보유 주거 자금 (만원)</label>
+              <input type="number" id="recCapital" value="20000" min="0" step="500" />
+              <p class="field-help">대출 없이 바로 쓸 수 있는 순자금(예금·적금 등). 최대 예산과의 차액만 대출로 계산됩니다.</p>
+            </div>
+            <div class="form-row-2">
+              <div>
+                <label for="recChildCount">자녀 수 (명)</label>
+                <input type="number" id="recChildCount" value="1" min="0" max="10" />
+              </div>
+              <div>
+                <label for="recChildAge">자녀 연령대 / 계획</label>
+                <select id="recChildAge">
+                  <option value="infant" selected>영유아 (0~5세)</option>
+                  <option value="elementary">초등 학령기</option>
+                  <option value="expecting">출산 예정</option>
+                  <option value="none">자녀 계획 없음</option>
+                </select>
+              </div>
+            </div>
+            <p class="field-help">자녀 연령대 선택 시 영유아·초등(육아·교육 중심) 또는 출산 예정(균형형) 프리셋이 자동 연동됩니다.</p>
+          </div>
+
+          <div class="form-section">
+            <h4>2) 주거 조건</h4>
+            <div class="form-row">
+              <label for="recRegionScope">희망 거주 권역</label>
+              <select id="recRegionScope">
+                <option value="all" selected>전국 전체 (17개 시도)</option>
+                <option value="capital">수도권만 (서울·경기·인천)</option>
+                <option value="non_capital">비수도권만 (14개 시도)</option>
+              </select>
+            </div>
+            <div class="form-row-2">
+              <div>
+                <label for="recHousingType">희망 주거 형태</label>
+                <select id="recHousingType">
+                  <option value="jeonse" selected>전세</option>
+                  <option value="wolse">월세</option>
+                  <option value="buy">매매</option>
+                </select>
+              </div>
+              <div>
+                <label for="recMaxBudget">최대 예산/보증금 (만원)</label>
+                <input type="number" id="recMaxBudget" value="55000" min="0" step="1000" />
+              </div>
+            </div>
+            <p class="field-help">기본값 55,000만원: 2024년 서울 아파트 평균 전세(54,802만원)까지 비교 가능하도록 설정 (한국부동산원 기준)</p>
+            <div class="form-row-2" id="wolseRentRow">
+              <div>
+                <label for="recMonthlyRent">예상 월세 (만원)</label>
+                <input type="number" id="recMonthlyRent" value="0" min="0" step="5" />
+              </div>
+              <div>
+                <label for="recInterestRate">예상 대출금리 (연 %)</label>
+                <input type="number" id="recInterestRate" value="4.0" min="0" max="20" step="0.1" />
+              </div>
+            </div>
+            <p class="field-help">연 대출금리 4.0%는 신혼부부 전세·주택자금 대출 평균 금리 수준이며, 월 이자 산정에 사용됩니다.</p>
+            <div class="form-row">
+              <label for="recMaxBurden">월소득 중 주거비 상한선 (%)</label>
+              <input type="number" id="recMaxBurden" value="30" min="1" max="100" step="1" />
+              <p class="field-help">
+                <b>뜻:</b> 내 월 실수령액 중 매달 나가는 <b>대출이자 + 월세</b> 비율 상한선(RIR)입니다.
+                국토부 주거실태조사 기준 <b>25~30% 이하</b>를 안정권으로 봅니다. (초과 시 '예산 한도초과'로 표시)
+              </p>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <h4>3) 가족 유형 프리셋 <span class="preset-badge">통계 기반 예시</span></h4>
+            <select id="recPresetSelect"></select>
+            <p class="field-help">기본 '균형형'은 신혼·양육 가구의 핵심 우선순위(경제 30·주거 20·의료 15·육아 10·교육 10·안전 10·생활 5%)를 반영합니다.</p>
+          </div>
+
+          <div class="form-section">
+            <div class="weight-header">
+              <h4>4) 분야별 중요도 (자동 100% 정규화)</h4>
+              <span id="weightSumBadge" class="status-pill">합계: 100%</span>
+            </div>
+            <div id="weightSliders"></div>
+            <p class="muted-note">※ 7개 정주 분야(주거·경제·육아·교육·의료·생활·안전) 모두 2024년 KOSIS 공식 통계로 활성화되어 가중치 반영 중입니다.</p>
+          </div>
+
+          <div class="form-section">
+            <h4>5) 희망 지역 필터 (미선택 시 전국 17개 시도)</h4>
+            <div id="recPreferredChips" class="chip-grid compact"></div>
+          </div>
+
+          <div id="recErrorBox" class="alert-box hidden"></div>
+          <button id="runRecommendBtn" class="btn btn-primary btn-full">맞춤형 추천 순위 계산</button>
+        </aside>
+
+        <!-- 우측 결과 패널 -->
+        <div class="recommend-results">
+          <div class="card" id="budgetSummaryCard">
+            <div class="card-header">
+              <h3>예상 주거비 및 예산 시뮬레이션</h3>
+              <span class="card-meta" id="budgetNote">2024년 신혼부부 주택자산 분포 기준</span>
+            </div>
+            <div class="kpi-grid compact-kpi">
+              <div class="kpi-card">
+                <div class="kpi-label">필요 대출금액</div>
+                <div class="kpi-value" id="simLoan">-</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">월평균 대출이자</div>
+                <div class="kpi-value" id="simInterest">-</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">예상 월 주거비</div>
+                <div class="kpi-value" id="simMonthlyCost">-</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">주거비 부담률</div>
+                <div class="kpi-value" id="simBurden">-</div>
+              </div>
+            </div>
+            <div id="simIncomeWarning" class="alert-box hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>맞춤형 추천 지역 TOP 5</h3>
+              <span class="card-meta">종합 적합도 점수(0~100점) 내림차순</span>
+            </div>
+            <div id="top5Container" class="top5-list"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>가중 점수 누적 막대그래프 (TOP 5)</h3>
+                <span class="card-meta">분야별 기여 점수 합계</span>
+              </div>
+              <div class="chart-box"><canvas id="recStackedChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>TOP 3 분야별 점수 레이더 차트</h3>
+                <span class="card-meta">0~100점 정규화 기준</span>
+              </div>
+              <div class="chart-box"><canvas id="recRadarChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>추천 지역 위치 지도</h3>
+                <span class="card-meta">상위 5개 시도 마커 표시</span>
+              </div>
+              <div id="recommendMap" class="map-box small-map"></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>가중치 민감도 분석</h3>
+                <select id="sensitivityDomainSelect" class="inline-select"></select>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="sensitivityTable">
+                  <thead>
+                    <tr>
+                      <th>가중치(%)</th>
+                      <th>1위</th>
+                      <th>2위</th>
+                      <th>3위</th>
+                      <th>4위</th>
+                      <th>5위</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 데이터 관리 ==================== -->
+    <section id="tab-data" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h3>공공데이터 파이프라인 및 작업</h3>
+          <span class="card-meta" id="dataPipelineMeta">로컬 공공데이터 기반 전처리</span>
+        </div>
+        <div class="data-actions-row">
+          <button id="reprocessDataBtn" class="btn btn-primary">원천 데이터 재처리 실행</button>
+          <a href="/api/download" class="btn btn-secondary" download>정제 데이터 CSV 다운로드</a>
+        </div>
+        <div class="upload-row">
+          <input type="file" id="csvUploadInput" accept=".csv" />
+          <button id="uploadCsvBtn" class="btn btn-outline-dark">새 KOSIS CSV 업로드 및 반영</button>
+        </div>
+        <div id="dataMgmtNotice" class="alert-box hidden"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3>OpenAPI 인증키 연동 상태 (.env)</h3>
+            <span class="card-meta">보안상 키 값은 숨김 처리됩니다</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="apiKeyStatusTable">
+              <thead>
+                <tr>
+                  <th>서비스명</th>
+                  <th>연동 상태</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>분석 기준 및 출처 요약</h3>
+            <span class="card-meta">2024년 17개 시도 공통 기준</span>
+          </div>
+          <ul class="clean-list" id="dataSummaryList">
+            <li><b>대상:</b> 자녀 양육·출산 계획 청년 신혼부부</li>
+            <li><b>공간 단위:</b> 전국 17개 시도</li>
+            <li><b>표준화 방식:</b> 7개 분야 Z-score 기반 T-점수 (평균 50점 · 10~95점)</li>
+            <li><b>데이터 출처:</b> 통계청(KOSIS), 행안부, 보건복지부, 교육부, 한국부동산원, 국토교통부</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>원천 CSV 데이터셋 목록 (data/raw)</h3>
+          <span class="card-meta" id="rawFileCountBadge">0종</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="rawFilesTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>CSV 파일명</th>
+                <th>인코딩</th>
+                <th>행 × 열</th>
+                <th>크기</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      My Family Assistant (우리 가족 정착도우미) · 로컬 공공데이터(KOSIS · 행안부 · 보건복지부 · 교육부 · 한국부동산원) 기반 경영통계 분석 웹앱
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
