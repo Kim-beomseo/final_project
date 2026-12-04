@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>My Family Assistant — 우리 가족 정착도우미</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
@@ -12,26 +13,37 @@
 <body>
   <header class="top-header">
     <div class="container header-inner">
-      <div>
-        <div class="brand-badge">경영통계 기말 프로젝트 · 로컬 공공데이터 기반</div>
-        <h1>My Family Assistant <span class="subtitle">우리 가족 정착도우미</span></h1>
-        <p class="header-desc">청년 신혼부부를 위한 데이터 기반 맞춤형 정주 지역 선택 서비스 (전국 17개 시도 · 기준연도 2024)</p>
+      <div class="brand-wrap">
+        <div class="brand-logo" aria-hidden="true">MFA</div>
+        <div>
+          <h1>My Family Assistant <span class="subtitle">우리 가족 정착도우미</span></h1>
+          <p class="header-desc">청년 신혼부부를 위한 공공데이터 기반 맞춤형 정주 지역 선택 서비스 · 17개 시도</p>
+        </div>
       </div>
       <div class="header-actions">
         <span id="dataStatusPill" class="status-pill">데이터 확인 중...</span>
-        <a href="/api/download" class="btn btn-outline" download>전처리 CSV 다운로드</a>
+        <a href="/api/download" class="btn btn-outline" download>분석 데이터 CSV</a>
       </div>
     </div>
   </header>
 
-  <nav class="tab-nav">
-    <div class="container tab-nav-inner">
-      <button class="tab-btn active" data-tab="tab-migration">1. 청년 인구이동 현황</button>
-      <button class="tab-btn" data-tab="tab-compare">2. 지역별 정주 환경 비교</button>
-      <button class="tab-btn" data-tab="tab-recommend">3. 우리 가족 맞춤형 지역 추천</button>
-      <button class="tab-btn" data-tab="tab-data">4. 데이터 관리</button>
+  <section class="hero-strip">
+    <div class="container hero-inner">
+      <div class="hero-text">
+        <span class="hero-kicker">2024~2026 공공데이터 · Z-score T-점수 분석</span>
+        <h2>우리 가족에게 가장 잘 맞는 지역을 찾아보세요.</h2>
+        <p>주거·경제·육아·교육·의료·생활·안전 7개 분야 공식 통계와 실제 매매·전세·월세 시세를 결합해 객관적인 정착 의사결정을 지원합니다.</p>
+      </div>
+      <nav class="tab-nav">
+        <div class="tab-nav-inner">
+          <button class="tab-btn active" data-tab="tab-migration">1. 청년 인구이동 현황</button>
+          <button class="tab-btn" data-tab="tab-compare">2. 지역별 정주 환경 비교</button>
+          <button class="tab-btn" data-tab="tab-recommend">3. 우리 가족 맞춤형 지역 추천</button>
+          <button class="tab-btn" data-tab="tab-data">4. 데이터 관리</button>
+        </div>
+      </nav>
     </div>
-  </nav>
+  </section>
 
   <main class="container main-content">
     <!-- ==================== TAB 1: 청년 인구이동 현황 ==================== -->
