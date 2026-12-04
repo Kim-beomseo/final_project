@@ -245,6 +245,7 @@ select, input[type="number"] {
   height: 340px;
   width: 100%;
 }
+.chart-box.tall-chart { height: 480px; }
 
 .table-wrap { overflow-x: auto; }
 .data-table {
