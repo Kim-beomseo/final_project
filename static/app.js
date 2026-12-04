@@ -412,6 +412,12 @@ function renderNetCountRankBar(crossSection) {
             callback: (v) => Number(v).toLocaleString("ko-KR"),
           },
         },
+        y: {
+          ticks: {
+            autoSkip: false,
+            font: { size: 11 },
+          },
+        },
       },
     },
   });
@@ -427,7 +433,7 @@ function renderNetRateBar(crossSection) {
   STATE.charts.netRate = new Chart(ctx, {
     type: "bar",
     data: {
-      labels: sorted.map((r) => r.short_name),
+      labels: sorted.map((r, idx) => `${idx + 1}위 ${r.short_name}`),
       datasets: [{
         label: "순이동률 (%)",
         data: sorted.map((r) => r.net_migration_rate),
@@ -440,6 +446,14 @@ function renderNetRateBar(crossSection) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          ticks: {
+            autoSkip: false,
+            font: { size: 11 },
+          },
+        },
+      },
     },
   });
   console.log("[CHART] 순이동률 막대 차트 렌더링");
