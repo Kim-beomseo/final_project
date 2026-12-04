@@ -553,6 +553,17 @@ def analyze_migration(
             outflow_val = row.get("all_age_outflow")
             nmr_g = row.get("all_age_net_migration_rate")
             ypop_g = row.get("youth_pop")
+        elif age_group == "infant" and row.get("infant_net_migration") is not None:
+            if gender == "male":
+                net_val = row.get("infant_net_migration_male")
+            elif gender == "female":
+                net_val = row.get("infant_net_migration_female")
+            else:
+                net_val = row.get("infant_net_migration")
+            inflow_val = row.get("infant_inflow")
+            outflow_val = row.get("infant_outflow")
+            nmr_g = row.get("infant_net_migration_rate")
+            ypop_g = row.get("youth_pop")
         else:
             if gender == "male":
                 net_val = row.get("net_migration_male")

@@ -188,7 +188,8 @@ async function loadTab1Data() {
     console.log("[MIGRATION] 인구이동 분석 응답 수신:", { year, region, ageGroup, rows: migData.cross_section.length });
 
     document.querySelectorAll(".yr-label").forEach((el) => (el.textContent = year));
-    const ageLabel = ageGroup === "all" ? "전체 연령" : "청년(19~34세)";
+    const ageLabel =
+      ageGroup === "all" ? "전체 연령" : ageGroup === "infant" ? "영유아(0~4세)" : "청년(19~34세)";
     document.querySelectorAll(".age-label").forEach((el) => (el.textContent = ageLabel));
     document.getElementById("tsRegionLabel").textContent = migData.region_filter;
 
@@ -266,7 +267,8 @@ function renderMigrationMap(mapData) {
       weight: 2,
     }).addTo(layer);
 
-    const scopeTxt = pt.age_group === "all" ? "전체 연령" : "청년(19~34세)";
+    const scopeTxt =
+      pt.age_group === "all" ? "전체 연령" : pt.age_group === "infant" ? "영유아(0~4세)" : "청년(19~34세)";
     marker.bindPopup(`
       <strong>${pt.region} (${pt.year}년 · ${scopeTxt})</strong><br/>
       총전입: ${fmt(pt.inflow)}명 · 총전출: ${fmt(pt.outflow)}명<br/>

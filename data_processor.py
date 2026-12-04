@@ -808,6 +808,22 @@ def _process_all_age_migration() -> Dict[str, Dict[str, Dict[str, Optional[float
     return out
 
 
+def _process_infant_migration() -> Dict[str, Dict[str, Dict[str, Dict[str, Optional[float]]]]]:
+    """kosis_영유아_0_4세_전입전출순이동_2017_2025.csv 전처리 (0~4세 성별 전입·전출·순이동)."""
+    out: Dict[str, Dict[str, Dict[str, Dict[str, Optional[float]]]]] = {}
+    imap = {"총전입": "inflow", "총전출": "outflow", "순이동": "net_migration"}
+    for rec in _read_kosis_csv_dicts("kosis_영유아_0_4세_전입전출순이동_2017_2025"):
+        sido = normalize_sido(rec.get("C1_NM", ""))
+        yr = rec.get("PRD_DE", "").strip()
+        gender = rec.get("C2_NM", "").strip()
+        ik = imap.get(rec.get("ITM_NM", "").strip())
+        val = parse_num(rec.get("DT"))
+        if sido in set(SIDO_17) | {"전국"} and yr and gender in ("계", "남자", "여자") and ik:
+            out.setdefault(sido, {}).setdefault(yr, {}).setdefault(gender, {})[ik] = val
+    logger.info("[PREPROCESS] 영유아(0~4세) 시도별 인구이동(2017~2025) 전처리 완료: %d개 지역", len(out))
+    return out
+
+
 def run_preprocessing() -> Dict[str, Any]:
     """전체 로컬 데이터 전처리 및 data/processed/ + data/data_sources.md 저장."""
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
@@ -831,6 +847,7 @@ def run_preprocessing() -> Dict[str, Any]:
     hprices = _process_housing_prices()
     extra_ind = _process_extra_kosis_indicators()
     all_age_mig = _process_all_age_migration()
+    infant_mig = _process_infant_migration()
 
     # 공통 분석 기준연도:
     # - 인구·인구이동은 2017~2025년 보유
@@ -1004,6 +1021,14 @@ def run_preprocessing() -> Dict[str, Any]:
             a_net = 0.0 if region == "전국" else am.get("net_migration")
             a_nmr = round(a_net / tpop * 100.0, 3) if (tpop and a_net is not None) else None
 
+            im = infant_mig.get(region, {}).get(yr, {})
+            im_all = im.get("계", {})
+            im_m = im.get("남자", {})
+            im_f = im.get("여자", {})
+            i_net = 0.0 if region == "전국" else im_all.get("net_migration")
+            ipop = pr.get("infant_pop")
+            i_nmr = round(i_net / ipop * 100.0, 3) if (ipop and i_net is not None) else None
+
             series.append({
                 "year": yr,
                 "total_pop": tpop,
@@ -1011,6 +1036,12 @@ def run_preprocessing() -> Dict[str, Any]:
                 "all_age_outflow": am.get("outflow"),
                 "all_age_net_migration": a_net,
                 "all_age_net_migration_rate": a_nmr,
+                "infant_inflow": im_all.get("inflow"),
+                "infant_outflow": im_all.get("outflow"),
+                "infant_net_migration": i_net,
+                "infant_net_migration_male": 0.0 if region == "전국" else im_m.get("net_migration"),
+                "infant_net_migration_female": 0.0 if region == "전국" else im_f.get("net_migration"),
+                "infant_net_migration_rate": i_nmr,
                 "youth_pop": ypop,
                 "youth_male": pr.get("youth_male"),
                 "youth_female": pr.get("youth_female"),
