@@ -89,6 +89,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     initTab2Controls(filters, meta);
     initTab3Controls(filters, meta);
     initTab4Controls(meta);
+    initChatbot();
 
     await Promise.all([
       loadTab1Data(),
@@ -1234,4 +1235,75 @@ function initTab4Controls(meta) {
       }
     });
   }
+}
+
+function formatChatMarkdown(txt) {
+  return String(txt || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/`(.+?)`/g, "<code>$1</code>");
+}
+
+function initChatbot() {
+  const fab = document.getElementById("chatFab");
+  const drawer = document.getElementById("chatDrawer");
+  const closeBtn = document.getElementById("chatCloseBtn");
+  const form = document.getElementById("chatForm");
+  const input = document.getElementById("chatInput");
+  const msgs = document.getElementById("chatMessages");
+  const sugBox = document.getElementById("chatSuggestions");
+  if (!fab || !drawer || !form) return;
+
+  const defaultSugs = [
+    "균형형 기준 추천 TOP 5 알려줘",
+    "서울과 경기도 비교해줘",
+    "전세 3억원으로 가능한 지역은?",
+    "2025년 영유아 순유입 1위는 어디야?",
+  ];
+
+  function renderSugs(list) {
+    if (!sugBox) return;
+    sugBox.innerHTML = (list || defaultSugs)
+      .slice(0, 4)
+      .map((q) => `<button type="button" class="chat-chip">${q}</button>`)
+      .join("");
+    sugBox.querySelectorAll(".chat-chip").forEach((btn) => {
+      btn.addEventListener("click", () => sendQuestion(btn.textContent));
+    });
+  }
+
+  function appendMsg(role, html) {
+    const div = document.createElement("div");
+    div.className = `chat-msg ${role}`;
+    div.innerHTML = html;
+    msgs.appendChild(div);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  async function sendQuestion(q) {
+    const text = (q || "").trim();
+    if (!text) return;
+    appendMsg("user", formatChatMarkdown(text));
+    if (input) input.value = "";
+    try {
+      const res = await apiPost("/api/chat", { question: text });
+      appendMsg("bot", formatChatMarkdown(res.answer));
+      if (res.suggestions) renderSugs(res.suggestions);
+    } catch (err) {
+      appendMsg("bot", `오류가 발생했습니다: ${err.message}`);
+    }
+  }
+
+  fab.addEventListener("click", () => {
+    drawer.classList.toggle("hidden");
+    if (!drawer.classList.contains("hidden") && input) input.focus();
+  });
+  if (closeBtn) closeBtn.addEventListener("click", () => drawer.classList.add("hidden"));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    sendQuestion(input.value);
+  });
+  renderSugs(defaultSugs);
 }

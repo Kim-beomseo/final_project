@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_file
 
 import analysis
+import chatbot
 import data_processor
 
 load_dotenv()
@@ -308,6 +309,16 @@ def api_data_upload():
         "generated_at": MASTER_CACHE.get("generated_at"),
         "raw_file_count": len(MASTER_CACHE.get("scan_info", {}).get("raw_files", [])),
     })
+
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat():
+    body = request.get_json(silent=True) or {}
+    question = str(body.get("question", "")).strip()
+    logger.info("[REQUEST] POST /api/chat len=%d", len(question))
+    master = get_master_data()
+    result = chatbot.answer_data_question(master, question)
+    return ok_response(result)
 
 
 if __name__ == "__main__":

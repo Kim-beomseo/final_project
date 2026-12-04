@@ -126,3 +126,16 @@ def test_flask_api_endpoints(client):
     assert client.get("/api/correlation").status_code == 200
     assert client.post("/api/sensitivity", json={"target_domain": "housing"}).status_code == 200
     assert client.get("/api/download").status_code == 200
+
+
+def test_chat_endpoint(client):
+    r1 = client.post("/api/chat", json={"question": "서울과 경기도 비교해줘"})
+    assert r1.status_code == 200
+    ans1 = r1.get_json()["data"]["answer"]
+    assert "서울특별시" in ans1 and "경기도" in ans1
+    r2 = client.post("/api/chat", json={"question": "전세 3억으로 가능한 지역은?"})
+    assert r2.status_code == 200
+    assert "예산 충족 지역" in r2.get_json()["data"]["answer"]
+    r3 = client.post("/api/chat", json={"question": "2025년 영유아 순유입 1위는?"})
+    assert r3.status_code == 200
+    assert "인천" in r3.get_json()["data"]["answer"]
