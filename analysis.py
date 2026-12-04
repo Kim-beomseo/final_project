@@ -152,7 +152,7 @@ def descriptive_stats(values: List[Optional[float]]) -> Dict[str, Optional[float
 
 def normalize_series(values: List[Optional[float]], higher_is_better: bool = True) -> List[Optional[float]]:
     """
-    Z-score 기반 T-점수 표준화 (평균 50점, 10~95점 클리핑).
+    Z-score 기반 T-점수 표준화 (평균 50점, 15~90점 클리핑: clip(50 + 12*Z, 15, 90)).
     - 0점·100점 극단 쏠림 및 단일 이상치 왜곡을 완화한다.
     - 표준편차 == 0이면 0 나눗셈 방지를 위해 중립 점수 50.0 부여.
     - 결측(None)은 None 유지.
@@ -173,7 +173,7 @@ def normalize_series(values: List[Optional[float]], higher_is_better: bool = Tru
             z = (float(v) - mu) / sd
             if not higher_is_better:
                 z = -z
-            t_score = max(10.0, min(95.0, 50.0 + 15.0 * z))
+            t_score = max(15.0, min(90.0, 50.0 + 12.0 * z))
             out.append(round(t_score, 2))
     return out
 

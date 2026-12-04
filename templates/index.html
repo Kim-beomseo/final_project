@@ -200,10 +200,11 @@
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
-            <h3>분야별 T-점수 레이더 차트 (평균 50점)</h3>
-            <span class="card-meta">17개 시도 Z-score 표준화 기준 (10~95점)</span>
+            <h3>7개 분야별 상대점수 레이더 차트 (15~90점 T-점수)</h3>
+            <span class="card-meta">전국 17개 시도 평균 50점 · T = 50 + 12×Z</span>
           </div>
           <div class="chart-box"><canvas id="compareRadarChart"></canvas></div>
+          <div id="compareScoreSummary" class="score-summary-box"></div>
         </div>
         <div class="card">
           <div class="card-header">
@@ -265,7 +266,7 @@
         <summary class="details-summary">점수 산출 근거 및 T-점수 공식 보기 (7개 분야 세부 지표)</summary>
         <div class="details-body">
           <p class="muted-note" style="margin-bottom:10px;">
-            각 지표는 17개 시도 평균(μ)과 표준편차(σ)를 기준으로 <b>T-점수 = clip(50 + 15 × Z, 10, 95)</b> 로 표준화해 극단값 왜곡을 방지합니다.
+            각 지표는 17개 시도 평균(μ)과 표준편차(σ)를 기준으로 <b>T-점수 = clip(50 + 12 × Z, 15, 90)</b> 로 표준화해 극단값 왜곡을 방지합니다.
           </p>
           <div class="table-wrap">
             <table class="data-table" id="scoringBasisTable">
@@ -522,7 +523,7 @@
           <ul class="clean-list" id="dataSummaryList">
             <li><b>대상:</b> 자녀 양육·출산 계획 청년 신혼부부</li>
             <li><b>공간 단위:</b> 전국 17개 시도</li>
-            <li><b>표준화 방식:</b> 7개 분야 Z-score 기반 T-점수 (평균 50점 · 10~95점)</li>
+            <li><b>표준화 방식:</b> 7개 분야 Z-score 기반 T-점수 (평균 50점 · 15~90점, T = 50 + 12×Z)</li>
             <li><b>데이터 출처:</b> 통계청(KOSIS), 행안부, 보건복지부, 교육부, 한국부동산원, 국토교통부</li>
           </ul>
         </div>

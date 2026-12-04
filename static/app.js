@@ -571,6 +571,7 @@ async function runCompare() {
     STATE.lastCompareData = data;
     console.log("[COMPARE] 정주 환경 비교 완료:", data.items.map((x) => x.region));
     renderCompareRadar(data);
+    renderCompareScoreSummary(data);
     renderCompareBar(data);
     renderCompareTable(data);
     renderCompareSummaryCards(data);
@@ -603,6 +604,26 @@ function renderCompareRadar(data) {
   });
 }
 
+function renderCompareScoreSummary(data) {
+  const box = document.getElementById("compareScoreSummary");
+  if (!box || !data?.items?.length) return;
+  const labels = data.domain_labels || {};
+  const lines = data.items.map((it) => {
+    const entries = Object.entries(it.domain_scores || {}).filter(([, v]) => v !== null && v !== undefined);
+    entries.sort((a, b) => b[1] - a[1]);
+    if (!entries.length) return "";
+    const [hiK, hiV] = entries[0];
+    const [loK, loV] = entries[entries.length - 1];
+    return `<div><b>${it.region}</b> — <span style="color:#15803d;">▲ 최고: ${labels[hiK] || hiK} ${fmt(hiV, 2)}점</span> · <span style="color:#b91c1c;">▼ 최저: ${labels[loK] || loK} ${fmt(loV, 2)}점</span></div>`;
+  });
+  box.innerHTML = `
+    <div style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:12.5px;line-height:1.6;">
+      <div style="margin-bottom:4px;"><b>📌 점수 산출 요약:</b> 전국 17개 시도 평균=50점 기준 <code>T = 50 + 12×Z</code> (15~90점)</div>
+      ${lines.join("")}
+    </div>
+  `;
+}
+
 function renderCompareBar(data) {
   destroyChart("cmpBar");
   const view = document.getElementById("compareMetricView")?.value || "housing_reality";
@@ -626,7 +647,7 @@ function renderCompareBar(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        scales: { y: { min: 0, max: 100, title: { display: true, text: "T-점수 (평균 50 · 10~95점)" } } },
+        scales: { y: { min: 0, max: 100, title: { display: true, text: "T-점수 (평균 50 · 15~90점)" } } },
       },
     });
     return;
